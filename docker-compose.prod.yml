@@ -1,9 +1,31 @@
+# ============================================================
+# docker-compose.prod.yml - Despliegue en EC2 (producción) de api_compras
+# La BD es un RDS de AWS: NO se levanta MySQL local.
+# Las credenciales y las URLs de los otros microservicios se leen de .env
+# (mismo directorio).
+# ============================================================
+
 services:
-  api-compras:
+  api-compras-prod:
     build:
       context: .
       dockerfile: Dockerfile
-    ports:
-      - "8081:8081"
+    container_name: api-compras-prod
+    restart: unless-stopped
+
+    # Tope real de RAM: 75% de una t3.micro (1 GB) = 768 MiB.
+    # La JVM ve este límite y con MaxRAMPercentage=75 usa ~576 MiB de heap
+    # (ver JAVA_TOOL_OPTIONS en el Dockerfile).
+    mem_limit: 768m
+
+    # Inyecta DB_HOST, DB_PORT(opcional), DB_NAME, DB_USER, DB_PASSWORD,
+    # SERVER_PORT, USUARIOS_URL e INVENTARIO_URL dentro del contenedor.
     env_file:
       - .env
+
+    environment:
+      # Marca del entorno (perfil "prod")
+      SPRING_PROFILES_ACTIVE: prod
+
+    ports:
+      - "${SERVER_PORT:-8081}:${SERVER_PORT:-8081}"

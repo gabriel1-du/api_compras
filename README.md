@@ -1,156 +1,152 @@
-# Proyecto de microservicios : microservicio de compras para una tienda de historietas.
+# Proyecto de microservicios : microservicio de gestión de transporte y pedidos.
 
-> En este repositorio se guardan los archivos de la api de compras (`api_compras`) desarrollada con Springboot y Java. Esta api gestiona carritos, listas de deseos, medios de pago, boletas e historial de compras, y pertenece a un sistema de microservicios del siguiente repositorio : https://github.com/gabriel1-du/Optativo-Desarollo-Java-Springboot-Cloud
+> En este repositoro se guarda los archivos de una api desarrollada con Springboot y Java, esta api pertenece a un sistema de micro servicios del siguiente repositorio : https://github.com/gabriel1-du/Optativo-Desarollo-Java-Springboot-Cloud
 
 ## Tecnologías Utilizadas
 
-* **Lenguaje:** Java 21
-* **Frameworks / Librerías:** Springboot 4.1.1, Spring Data JPA, Spring RestClient, Lombok
-* **Base de datos:** MySQL (`compras_db`)
-* **Puerto:** 8081
-* **Otras herramientas:** Git, Maven
+* **Lenguaje:** Java
+* **Frameworks / Librerías:** Springboot
+* **Base de datos:** MySQL 
+* **Otras herramientas:** Git, Lombok
 
 ---
-
-## Comandos para arrancar y usar:
-**Tener instalado maven con anterioridad en el pc y tener la base de datos con el script con el mismo nombre de bda**
-**Tambien debe ingresar su base conexion manualmente al app.properties**
-
-git clone https://github.com/tu-usuario/....(url de este rep)  
-cd ubcacion-maven  
-maven clan install  
-ls -lh target/*.jar (esto para saber el nombre del .jar)  
-java -jar target/nombre-de-tu-archivo.jar (este arranca la api)
-
 
 ## Diagrama de la base de datos 
 
-![MER](<Base de datos/MERCompras.png>)
+El script de la base de datos se encuentra en `Base de datos/transporte_dba.sql` y contiene las siguientes tablas:
 
-El script de creación de las tablas (`MEDIOS_PAGO`, `CARRITOS`, `PRODUCTOS_CARRITO`, `LISTAS_DESEOS`, `PRODUCTOS_LISTA_DESEOS`, `HISTORIAL_COMPRAS` y `BOLETAS`) está en `Base de datos/compras_bda.txt`.
+* **EMPRESA_TRANSPORTE**: Empresas de transporte registradas.
+* **TRANSPORTISTAS**: Transportistas asociados a una empresa (FK a EMPRESA_TRANSPORTE).
+* **PEDIDOS**: Pedidos asignados a un transportista, con referencias lógicas externas a usuarios y boletas.
 
-Relaciones principales:
-
-* `HISTORIAL_COMPRAS` 1 ──► N `BOLETAS` (relación física por `id_historial`).
-* `MEDIOS_PAGO` 1 ──► N `BOLETAS` (relación física por `id_medio_pago`).
-* `CARRITOS` 1 ──► N `PRODUCTOS_CARRITO` y `CARRITOS` 1 ──► N `BOLETAS`.
-* `LISTAS_DESEOS` 1 ──► N `PRODUCTOS_LISTA_DESEOS`.
-* `id_usuario` e `id_producto` son **referencias lógicas** a otros microservicios (usuarios e historietas), no tienen llave foránea en esta base de datos.
+![Diagrama MER](<Base de datos/MerTransportes.png>)
 
 ---
-## Estructura de carpetas
 
-```text
-api_compras/
-├── Base de datos/
-│   └── compras_bda.txt                 # Script SQL de la base de datos
-└── api_compras/
-    ├── pom.xml
-    └── src/main/
-        ├── resources/
-        │   └── application.properties  # Puerto, conexión MySQL y configuración JPA
-        └── java/com/example/api_compras/
-            ├── ApiComprasApplication.java
-            ├── Controller/             # Endpoints REST
-            ├── Service/                # Interfaces con el contrato de la lógica de negocio
-            ├── ServiceImpl/            # Implementación de la lógica de negocio
-            ├── Repository/             # Interfaces Spring Data JPA
-            ├── Model/                  # Entidades JPA (tablas)
-            ├── DTO/                    # DTOs y Mappers por entidad
-            │   ├── BoletaDTO/
-            │   ├── CarritoDTO/
-            │   ├── HistorialComprasDTO/
-            │   ├── ListaDeseosDTO/
-            │   ├── ProductoCarritoDTO/
-            │   ├── ProductoListaDeseosDTO/
-            │   └── RestClientDTO/      # DTOs de las respuestas de microservicios externos
-            └── RestClient/             # Comunicación con otros microservicios
-                ├── RestClientConfig.java
-                ├── UsuarioClient.java
-                └── HistorietaClient.java
-```
-
----
 ## Arquitectura y Flujo de Datos
 
 El proyecto implementa una arquitectura en capas basada en separación de responsabilidades:
 
-```text
+```
 [ Cliente / Frontend ]
          │ ▲
-(HTTP)   ▼ │ (JSON / DTO)
+ (HTTP)   ▼ │ (JSON / DTO)
    ┌─────────────┐
    │ Controller  │ ──► Expone los endpoints REST y gestiona la entrada/salida HTTP
    └─────────────┘
          │ ▲
-(DTOs)   ▼ │
+  (DTOs)  ▼ │
    ┌─────────────┐
    │   Service   │ ──► Interfaz: define el contrato de la lógica de negocio
    └─────────────┘
          │ ▲
          ▼ │
-   ┌─────────────┐        ┌─────────────┐
-   │ ServiceImpl │ ◄────► │ RestClient  │ ──► Consulta a otros microservicios (usuarios, historietas)
-   └─────────────┘        └─────────────┘
-         │ ▲              ServiceImpl: ejecuta reglas de negocio, validaciones y mapeo DTO ◄─► Modelo
-(Model)  ▼ │
+   ┌─────────────┐
+   │ ServiceImpl │ ──► Implementación: ejecuta reglas de negocio, validaciones y mapeo DTO ◄─► Modelo
+   └─────────────┘
+         │ ▲
+ (Model)  ▼ │
    ┌─────────────┐
    │ Repository  │ ──► Interfaz Spring Data JPA: acceso y operaciones sobre la base de datos
    └─────────────┘
          │ ▲
-(SQL)    ▼ │
+ (SQL)    ▼ │
    ┌─────────────┐
    │   Database  │
    └─────────────┘
+```
 
 * DTO: Objeto transversal utilizado para transferir datos limpios entre capas sin exponer el Modelo o facilitar el cuerpo en las peticiones.
-```
----
-## Uso de RestClient en este microservicio
-
-Esta api guarda solo el **id** de usuarios e historietas (referencias lógicas), porque esos datos pertenecen a otros microservicios. Para mostrar información real (nombre del usuario, nombre y precio de la historieta) se usa `RestClient` de Spring, que hace peticiones HTTP `GET` a esos servicios. Se aplica en tres pasos:
-
-1. **Configuración (`RestClientConfig`)**: define dos beans `RestClient`, cada uno con su URL base:
-   * `usuariosRestClient` → `http://localhost:8080/api/usuariosApi`
-   * `historietaRestClient` → `http://localhost:8083/api/historietaRequest`
-2. **Clientes (`UsuarioClient` y `HistorietaClient`)**: componentes que inyectan el `RestClient` correspondiente y exponen un método de consulta por id (`getUsuarioById` y `obtenerHistorietaPorId`). Si el servicio externo no responde o el recurso no existe, devuelven `null` en vez de lanzar un error.
-3. **Uso en los `ServiceImpl`**: el servicio llama al cliente, recibe un DTO externo (`UsuarioExternoDTO` o `HistorietaExternoDTO`, en `DTO/RestClientDTO`) y lo combina con los datos locales.
-
-| Cliente | Dónde se usa | Para qué |
-|---|---|---|
-| `UsuarioClient` | `CarritoServiceImpl`, `ListaDeseosServiceImpl` | Agregar los datos del usuario al DTO de respuesta |
-| `UsuarioClient` | `HistorialComprasServiceImpl` | Validar que el usuario exista antes de crear su historial |
-| `HistorietaClient` | `ProductoCarritoServiceImpl` | Obtener el nombre y precio de la historieta al agregarla al carrito |
-| `HistorietaClient` | `BoletaServiceimpl` | Obtener el nombre de cada producto para el detalle de la boleta |
-
-> Para que estas consultas funcionen, los microservicios de usuarios (puerto 8080) e historietas (puerto 8083) deben estar levantados.
 
 ---
+
 ## Endpoints
 
-| Recurso | Ruta base | Métodos |
-|---|---|---|
-| Carritos | `/api/carritosApi` | GET, POST, PUT, DELETE (también `DELETE /usuario/{id_usuario}`) |
-| Productos del carrito | `/api/ProductoCartRequest` | GET, POST, PUT, DELETE |
-| Listas de deseos | `/api/ListaDeseosApi` | GET, POST, PUT, DELETE (también `DELETE /usuario/{id_usuario}`) |
-| Productos de la lista de deseos | `/api/productoListaDeseosRequest` | GET, POST, DELETE |
-| Medios de pago | `/api/mediosPagoApi` | GET, POST, PUT, DELETE |
-| Boletas | `/api/boletas` | GET, POST, DELETE |
-| Historial de compras | `/api/historialCompras` | GET (también `GET /usuario/{id_usuario}`), POST |
+### Empresa de Transporte (`/api/EmpresaTransporteApi`)
 
-Notas:
+| Método | Path | Descripción |
+|--------|------|-------------|
+| GET | `/` | Lista todas las empresas |
+| GET | `/{id_empresa}` | Empresa por id |
+| POST | `/` | Crea una empresa |
+| PUT | `/{id_empresa}` | Actualiza una empresa |
+| DELETE | `/{id_empresa}` | Elimina una empresa |
 
-* Al crear una **boleta** (`POST /api/boletas/`) se debe enviar `id_usuario`, `id_historial`, `id_medio_pago`, `id_carrito`, `rut_comprador` y `nombre_comprador`. El historial debe existir y pertenecer al mismo usuario. El monto total y la fecha se calculan automáticamente a partir del carrito.
-* Al crear un **historial de compras** (`POST /api/historialCompras/`) solo se envía `id_usuario`. No requiere una compra previa y cada usuario puede tener un solo historial.
+### Transportistas (`/api/TransportistasApi`)
+
+| Método | Path | Descripción |
+|--------|------|-------------|
+| GET | `/` | Lista todos los transportistas |
+| GET | `/{id_transportista}` | Transportista por id |
+| POST | `/` | Crea un transportista |
+| PUT | `/{id_transportista}` | Actualiza un transportista |
+| DELETE | `/{id_transportista}` | Elimina un transportista |
+
+### Pedidos (`/api/PedidosApi`)
+
+| Método | Path | Descripción |
+|--------|------|-------------|
+| GET | `/` | Lista todos los pedidos |
+| GET | `/{id_pedido}` | Pedido por id |
+| POST | `/` | Crea un pedido |
+| PUT | `/{id_pedido}` | Actualiza estado de entrega de un pedido |
+| DELETE | `/{id_pedido}` | Elimina un pedido |
 
 ---
+
+## Automatización de fechas y atributos a través de DTO y Mapper
+
+El microservicio utiliza la combinación de **DTOs** y **Mappers** para automatizar la gestión de fechas, atributos calculados y validaciones externas sin ensuciar la lógica del servicio.
+
+### ¿Cómo funciona?
+
+1. **Entrada simplificada (savePedidoDTO):** El cliente no necesita enviar fechas complejas ni objetos anidados. Para crear un pedido, basta con enviar los componentes de la fecha por separado:
+
+   ```json
+   {
+       "id_usuario": 1,
+       "id_boleta": 1,
+       "id_transportista": 2,
+       "anio": 2026,
+       "mes": 10,
+       "dia": 10,
+       "hora": 14
+   }
+   ```
+
+2. **El Mapper construye la entidad:** `PedidoMapper.EntitytoSaveDTO()` toma esos valores simples, valida sus rangos (hora 0–23, mes 1–12) y construye automáticamente el `LocalDateTime fecha_de_envio` junto con `entregado = false` por defecto. La entidad se crea internamente sin que el cliente deba formatear nada.
+
+3. **Corroboración automática de entidades externas:** Antes de guardar, el Mapper consulta automáticamente las APIs externas (usuario vía `UsuarioClient`, boleta vía `RestClient`) para verificar que los IDs existan. Si no existen, se lanza una excepción con mensaje descriptivo.
+
+4. **Salida enriquecida (getPedidosDTO):** Al consultar, el mismo Mapper combina datos de varias fuentes:
+   - Formatea `LocalDateTime` → `String` legible (`dd/MM/yyyy HH:mm`).
+   - Construye `nombres` y `apellidos` concatenando los campos del usuario externo.
+   - Construye `rut_completo` desde la API de usuarios.
+   - Si `fecha_de_entrega` es null, devuelve `"Pendiente"` en lugar de un valor vacío.
+
+5. **PUT inteligente (putPedidoDTO):** Para marcar un pedido como entregado, el cliente envía únicamente:
+
+   ```json
+   { "entregado": 1 }
+   ```
+
+   El Mapper detecta el estado y **setea automáticamente `fecha_de_entrega` con la fecha y hora actuales** (`LocalDateTime.now()`) en el momento en que se genera el PUT. No es necesario enviar la fecha manualmente.
+
+### Beneficios
+
+* El cliente nunca formatea fechas ni construye objetos anidados para FKs.
+* El servicio permanece limpio: toda la transformación y validación vive en el Mapper.
+* Los aliases de JSON (`@JsonAlias`) permiten aceptar variantes de nombres sin romper la API.
+* La lógica de "si no viene en el JSON, no se modifica" en el PUT evita sobrescribir datos con valores nulos.
+
+---
+
 # Dependencias (pom)
 
 * Spring Boot Starter Data JPA
-* Spring Boot Starter RestClient
 * Spring Boot Starter WebMVC
 * MySQL Connector/J
 * Project Lombok
+* Jackson (incluido en WebMVC — usado para `@JsonAlias` y `@JsonPropertyOrder`)
 * Spring Boot Starter Data JPA Test
-* Spring Boot Starter RestClient Test
 * Spring Boot Starter WebMVC Test
